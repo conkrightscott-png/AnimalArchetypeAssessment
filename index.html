@@ -716,23 +716,54 @@ function startAssessment() { chunk = 0; renderChunk(); showScreen("s-questions")
 // ============================================================
 // GATE
 // ============================================================
+// ============================================================
+// GATE (UPDATED AND FIXED FOR MAILCHIMP)
+// ============================================================
 function submitGate() {
   var name = document.getElementById("f-name").value.trim();
   var email = document.getElementById("f-email").value.trim();
   var errEl = document.getElementById("gate-err");
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errEl.style.display = "block"; return; }
+  
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { 
+    errEl.style.display = "block"; 
+    return; 
+  }
   errEl.style.display = "none";
   userName = name;
+  
+  // Show the loading screen spinner
   showScreen("s-loading");
   var top = getTopTwo();
-  fetch(FORMSPREE_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({ name: name, email: email, primary_archetype: top[0], secondary_archetype: top[1], submitted: new Date().toISOString() })
-  }).catch(function() {});
+  
+  // Clean up HTML character entities (&amp;) that Mailchimp provides in its URLs
+  var cleanEndpoint = MAILCHIMP_ENDPOINT.replace(/&amp;/g, '&');
+
+  // Set up parameters. FNAME is standard. PRIMARY & SECONDARY are your custom fields.
+  var params = new URLSearchParams({
+    "EMAIL": email,
+    "FNAME": name,
+    "PRIMARY": top[0],
+    "SECONDARY": top[1]
+  });
+
+  // Attach parameters and the required JSONP callback function name
+  var url = cleanEndpoint + "&" + params.toString() + "&c=MailchimpCallback";
+
+  // Create a script tag to send data across domains without a CORS block
+  var script = document.createElement("script");
+  script.src = url;
+  
+  // Declare the callback window function that deletes itself once executed
+  window.MailchimpCallback = function(response) {
+    document.body.removeChild(script);
+    delete window.MailchimpCallback;
+  };
+
+  document.body.appendChild(script);
+
+  // Instantly take the user to their animal dashboard after 1.2 seconds
   setTimeout(buildResults, 1200);
 }
-
 // ============================================================
 // SCORING
 // ============================================================
